@@ -1,0 +1,6 @@
+{
+  "appId": "com.missingdot.game",
+  "appName": "Missing Dot",
+  "webDir": "www",
+  "bundledWebRuntime": false
+}

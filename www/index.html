@@ -1,0 +1,617 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>Missing Dot</title>
+<style>
+  :root {
+    --bg: #F8F9FA;
+    --card: #FFFFFF;
+    --text: #111827;
+    --muted: #6B7280;
+    --dot: #111827;
+    --empty: #E5E7EB;
+    --accent: #2563EB;
+    --accent-soft: #DBEAFE;
+    --ok: #16A34A;
+    --ok-soft: #DCFCE7;
+    --bad: #DC2626;
+    --bad-soft: #FEE2E2;
+    --shadow: 0 8px 24px rgba(17, 24, 39, 0.06);
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    margin: 0; padding: 0; width: 100%; height: 100%;
+    background: var(--bg); color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+    overflow: hidden; user-select: none;
+  }
+  .app {
+    max-width: 440px; height: 100%; margin: 0 auto;
+    display: flex; flex-direction: column; padding: 16px;
+  }
+  .screen { display: none; flex-direction: column; height: 100%; }
+  .screen.active { display: flex; }
+
+  /* Home Screen */
+  .home-wrap {
+    flex: 1; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; gap: 22px; text-align: center;
+  }
+  .logo-grid {
+    display: grid; grid-template-columns: repeat(3, 18px); gap: 10px;
+    padding: 18px; background: var(--card); border-radius: 22px; box-shadow: var(--shadow);
+  }
+  .logo-dot { width: 18px; height: 18px; border-radius: 50%; background: var(--dot); }
+  .logo-dot.missing {
+    background: transparent; border: 2.5px dashed var(--accent);
+    animation: pulse 1.6s infinite ease-in-out;
+  }
+  @keyframes pulse { 0%, 100% { transform: scale(1); opacity: 1; } 50% { transform: scale(1.16); opacity: 0.65; } }
+  h1 { margin: 0; font-size: 32px; letter-spacing: 0.08em; font-weight: 800; }
+  .subtitle { margin: -12px 0 0; color: var(--muted); font-size: 14px; }
+  .stats-row {
+    display: flex; gap: 12px; width: 100%;
+  }
+  .stat-card {
+    flex: 1; background: var(--card); border-radius: 16px; padding: 14px 10px;
+    box-shadow: var(--shadow);
+  }
+  .stat-label { font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
+  .stat-val { font-size: 22px; font-weight: 800; margin-top: 4px; }
+  .btn-primary {
+    width: 100%; padding: 16px; border: none; border-radius: 16px;
+    background: var(--accent); color: #fff; font-size: 17px; font-weight: 700;
+    letter-spacing: 0.04em; cursor: pointer; box-shadow: 0 8px 20px rgba(37, 99, 235, 0.28);
+    transition: transform 0.12s ease;
+  }
+  .btn-primary:active { transform: scale(0.98); }
+  .toggle-row {
+    display: flex; gap: 10px; width: 100%;
+  }
+  .chip-btn {
+    flex: 1; padding: 11px 12px; border-radius: 12px; border: 1px solid #E5E7EB;
+    background: var(--card); color: var(--text); font-size: 13px; font-weight: 600;
+    cursor: pointer;
+  }
+  .chip-btn.on { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); }
+
+  /* Game Header */
+  .top-bar {
+    display: flex; align-items: center; justify-content: space-between;
+    margin-bottom: 12px;
+  }
+  .icon-btn {
+    border: none; background: var(--card); color: var(--text);
+    width: 40px; height: 40px; border-radius: 12px; font-size: 18px;
+    cursor: pointer; box-shadow: var(--shadow);
+  }
+  .hud {
+    display: flex; gap: 10px; align-items: center;
+  }
+  .pill {
+    background: var(--card); padding: 8px 12px; border-radius: 12px;
+    font-size: 13px; font-weight: 700; box-shadow: var(--shadow);
+  }
+  .pill span { color: var(--muted); font-weight: 600; margin-right: 4px; }
+  .timer-bar-wrap {
+    height: 5px; width: 100%; background: #E5E7EB; border-radius: 99px;
+    overflow: hidden; margin-bottom: 10px; opacity: 0; transition: opacity 0.2s;
+  }
+  .timer-bar-wrap.show { opacity: 1; }
+  .timer-bar { height: 100%; width: 100%; background: var(--accent); transition: width 0.1s linear; }
+
+  /* Main Puzzle Board */
+  .board-card {
+    background: var(--card); border-radius: 24px; padding: 20px;
+    box-shadow: var(--shadow); display: flex; flex-direction: column;
+    align-items: center; justify-content: center; flex: 1; min-height: 230px;
+    position: relative;
+  }
+  .pattern-tag {
+    position: absolute; top: 12px; right: 14px;
+    font-size: 11px; font-weight: 700; text-transform: uppercase;
+    letter-spacing: 0.06em; color: var(--muted);
+  }
+  .streak-badge {
+    position: absolute; top: 12px; left: 14px;
+    font-size: 12px; font-weight: 700; color: var(--accent);
+  }
+  .grid {
+    display: grid; gap: 14px; place-items: center;
+  }
+  .cell {
+    width: 34px; height: 34px; border-radius: 50%;
+    background: var(--empty); transition: transform 0.2s ease, background 0.2s ease;
+  }
+  .cell.dot { background: var(--dot); }
+  .cell.reveal-ok { background: var(--ok); transform: scale(1.18); box-shadow: 0 0 0 6px var(--ok-soft); }
+  .cell.reveal-bad { background: var(--bad); transform: scale(1.12); box-shadow: 0 0 0 6px var(--bad-soft); }
+
+  /* Feedback Banner */
+  .feedback {
+    height: 28px; display: flex; align-items: center; justify-content: center;
+    font-size: 14px; font-weight: 700; margin: 10px 0 8px;
+  }
+  .feedback.ok { color: var(--ok); }
+  .feedback.bad { color: var(--bad); }
+
+  /* Answer Options */
+  .options {
+    display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px;
+    margin-bottom: 4px;
+  }
+  .opt-card {
+    background: var(--card); border: 2px solid transparent; border-radius: 18px;
+    padding: 12px; box-shadow: var(--shadow); cursor: pointer;
+    display: flex; flex-direction: column; align-items: center; gap: 6px;
+    transition: transform 0.12s ease, border-color 0.15s ease, background 0.15s ease;
+  }
+  .opt-card:active { transform: scale(0.97); }
+  .opt-card.correct { border-color: var(--ok); background: var(--ok-soft); }
+  .opt-card.wrong { border-color: var(--bad); background: var(--bad-soft); }
+  .opt-label { font-size: 11px; font-weight: 800; color: var(--muted); }
+  .mini-grid { display: grid; gap: 4px; place-items: center; }
+  .mini-cell { width: 9px; height: 9px; border-radius: 50%; background: var(--empty); }
+  .mini-cell.dot { background: #9CA3AF; }
+  .mini-cell.cand { background: var(--accent); transform: scale(1.22); }
+</style>
+</head>
+<body>
+<div class="app">
+  <!-- Home Screen -->
+  <div id="homeScreen" class="screen active">
+    <div class="home-wrap">
+      <div class="logo-grid">
+        <div class="logo-dot"></div><div class="logo-dot"></div><div class="logo-dot"></div>
+        <div class="logo-dot"></div><div class="logo-dot missing"></div><div class="logo-dot"></div>
+        <div class="logo-dot"></div><div class="logo-dot"></div><div class="logo-dot"></div>
+      </div>
+      <h1>MISSING DOT</h1>
+      <p class="subtitle">Endless pattern-recognition puzzle</p>
+
+      <div class="stats-row">
+        <div class="stat-card">
+          <div class="stat-label">Level</div>
+          <div class="stat-val" id="homeLevel">1</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">Best Score</div>
+          <div class="stat-val" id="homeBest">0</div>
+        </div>
+      </div>
+
+      <button class="btn-primary" id="playBtn">PLAY</button>
+
+      <div class="toggle-row">
+        <button class="chip-btn on" id="soundToggle">Sound: ON</button>
+        <button class="chip-btn" id="timerToggle">Timer: OFF</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Game Screen -->
+  <div id="gameScreen" class="screen">
+    <div class="top-bar">
+      <button class="icon-btn" id="backBtn" aria-label="Home">←</button>
+      <div class="hud">
+        <div class="pill"><span>LVL</span><b id="lvlVal">1</b></div>
+        <div class="pill"><span>PTS</span><b id="scoreVal">0</b></div>
+      </div>
+    </div>
+
+    <div class="timer-bar-wrap" id="timerWrap">
+      <div class="timer-bar" id="timerBar"></div>
+    </div>
+
+    <div class="board-card">
+      <div class="streak-badge" id="streakBadge"></div>
+      <div class="pattern-tag" id="patternTag">SYMMETRY</div>
+      <div class="grid" id="mainGrid"></div>
+    </div>
+
+    <div class="feedback" id="feedback">Find the missing dot</div>
+
+    <div class="options" id="optionsWrap"></div>
+  </div>
+</div>
+
+<script>
+(() => {
+  const STORE_KEY = "missing_dot_state_v1";
+  const state = {
+    level: 1,
+    score: 0,
+    best: 0,
+    streak: 0,
+    sound: true,
+    timerOn: false,
+    locked: false,
+    puzzle: null,
+    timerId: null,
+    timeLeft: 15
+  };
+
+  // Load saved progress
+  try {
+    const saved = JSON.parse(localStorage.getItem(STORE_KEY) || "{}");
+    if (saved.level) state.level = saved.level;
+    if (saved.score) state.score = saved.score;
+    if (saved.best) state.best = saved.best;
+    if (typeof saved.sound === "boolean") state.sound = saved.sound;
+    if (typeof saved.timerOn === "boolean") state.timerOn = saved.timerOn;
+  } catch (e) {}
+
+  function saveState() {
+    if (state.score > state.best) state.best = state.score;
+    try {
+      localStorage.setItem(STORE_KEY, JSON.stringify({
+        level: state.level, score: state.score, best: state.best,
+        sound: state.sound, timerOn: state.timerOn
+      }));
+    } catch (e) {}
+  }
+
+  // Web Audio API synth
+  let audioCtx = null;
+  function beep(freq, dur, type = "sine") {
+    if (!state.sound) return;
+    try {
+      if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = type;
+      osc.frequency.value = freq;
+      gain.gain.setValueAtTime(0.08, audioCtx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur);
+      osc.connect(gain); gain.connect(audioCtx.destination);
+      osc.start(); osc.stop(audioCtx.currentTime + dur);
+    } catch (e) {}
+  }
+
+  // Helpers
+  const randInt = (n) => Math.floor(Math.random() * n);
+  const shuffle = (arr) => {
+    const a = arr.slice();
+    for (let i = a.length - 1; i > 0; i--) {
+      const j = randInt(i + 1);
+      [a[i], a[j]] = [a[j], a[i]];
+    }
+    return a;
+  };
+  const key = (r, c) => `${r},${c}`;
+
+  // 5 Procedural Pattern Engines
+  function genSymmetry(size, fourWay) {
+    const dots = new Set();
+    const halfC = Math.ceil(size / 2);
+    const halfR = fourWay ? Math.ceil(size / 2) : size;
+    const target = Math.max(2, Math.floor((halfR * halfC) * 0.55));
+    let guard = 0;
+    while (dots.size < target * (fourWay ? 2 : 1) && guard++ < 80) {
+      const r = randInt(halfR), c = randInt(halfC);
+      dots.add(key(r, c));
+      dots.add(key(r, size - 1 - c));
+      if (fourWay) {
+        dots.add(key(size - 1 - r, c));
+        dots.add(key(size - 1 - r, size - 1 - c));
+      }
+    }
+    return { name: fourWay ? "4-WAY SYMMETRY" : "SYMMETRY", dots };
+  }
+
+  function genShape(size) {
+    const dots = new Set();
+    const choice = randInt(3);
+    if (choice === 0) {
+      // Hollow square
+      for (let i = 0; i < size; i++) {
+        dots.add(key(0, i)); dots.add(key(size - 1, i));
+        dots.add(key(i, 0)); dots.add(key(i, size - 1));
+      }
+    } else if (choice === 1) {
+      // Cross / Plus
+      const mid = Math.floor(size / 2);
+      for (let i = 0; i < size; i++) {
+        dots.add(key(mid, i)); dots.add(key(i, mid));
+      }
+    } else {
+      // X-shape
+      for (let i = 0; i < size; i++) {
+        dots.add(key(i, i)); dots.add(key(i, size - 1 - i));
+      }
+    }
+    return { name: "SHAPE", dots };
+  }
+
+  function genRepetition(size) {
+    const dots = new Set();
+    const parity = randInt(2);
+    for (let r = 0; r < size; r++) {
+      for (let c = 0; c < size; c++) {
+        if ((r + c) % 2 === parity) dots.add(key(r, c));
+      }
+    }
+    return { name: "REPETITION", dots };
+  }
+
+  function genSequence(size) {
+    const dots = new Set();
+    const mode = randInt(2);
+    if (mode === 0) {
+      // Diagonal staircase
+      for (let r = 0; r < size; r++) {
+        dots.add(key(r, r));
+        if (r + 1 < size) dots.add(key(r, r + 1));
+      }
+    } else {
+      // Alternating filled rows
+      const start = randInt(2);
+      for (let r = start; r < size; r += 2) {
+        for (let c = 0; c < size; c++) dots.add(key(r, c));
+      }
+    }
+    return { name: "SEQUENCE", dots };
+  }
+
+  function genRotation(size) {
+    const dots = new Set();
+    const mid = Math.floor(size / 2);
+    dots.add(key(mid, mid));
+    const arm = Math.max(1, Math.floor(size / 2));
+    for (let i = 1; i <= arm; i++) {
+      const r = mid - i, c = mid;
+      const pts = [
+        [r, c],
+        [c, size - 1 - r],
+        [size - 1 - r, size - 1 - c],
+        [size - 1 - c, r]
+      ];
+      pts.forEach(([pr, pc]) => {
+        if (pr >= 0 && pr < size && pc >= 0 && pc < size) dots.add(key(pr, pc));
+      });
+    }
+    // Add rotational corner pinwheel if size >= 4
+    if (size >= 4) {
+      const r = 0, c = 1;
+      [[r, c], [c, size - 1 - r], [size - 1 - r, size - 1 - c], [size - 1 - c, r]]
+        .forEach(([pr, pc]) => dots.add(key(pr, pc)));
+    }
+    return { name: "ROTATION", dots };
+  }
+
+  function generatePuzzle(level) {
+    let size = 3;
+    let pool = [];
+    if (level <= 10) {
+      size = 3;
+      pool = [() => genSymmetry(3, false), () => genShape(3)];
+    } else if (level <= 20) {
+      size = 4;
+      pool = [() => genSymmetry(4, false), () => genShape(4), () => genRepetition(4)];
+    } else if (level <= 30) {
+      size = 4;
+      pool = [() => genSymmetry(4, true), () => genSequence(4), () => genRepetition(4)];
+    } else if (level <= 40) {
+      size = 4;
+      pool = [() => genRotation(4), () => genSymmetry(4, true), () => genSequence(4)];
+    } else if (level <= 50) {
+      size = 5;
+      pool = [() => genSymmetry(5, true), () => genRotation(5), () => genShape(5)];
+    } else {
+      size = 5;
+      pool = [
+        () => genSymmetry(5, true), () => genRotation(5),
+        () => genRepetition(5), () => genSequence(5), () => genShape(5)
+      ];
+    }
+
+    const chosen = pool[randInt(pool.length)]();
+    const dotList = Array.from(chosen.dots);
+    const missingKey = dotList[randInt(dotList.length)];
+
+    const visibleDots = new Set(chosen.dots);
+    visibleDots.delete(missingKey);
+
+    // Collect empty cells (excluding the missing dot) for 3 distinct distractors
+    const empties = [];
+    for (let r = 0; r < size; r++) {
+      for (let c = 0; c < size; c++) {
+        const k = key(r, c);
+        if (!chosen.dots.has(k)) empties.push(k);
+      }
+    }
+    const distractors = shuffle(empties).slice(0, 3);
+    const options = shuffle([missingKey, ...distractors]);
+
+    return { size, name: chosen.name, visibleDots, missingKey, options };
+  }
+
+  // DOM refs
+  const homeScreen = document.getElementById("homeScreen");
+  const gameScreen = document.getElementById("gameScreen");
+  const homeLevel = document.getElementById("homeLevel");
+  const homeBest = document.getElementById("homeBest");
+  const soundToggle = document.getElementById("soundToggle");
+  const timerToggle = document.getElementById("timerToggle");
+  const lvlVal = document.getElementById("lvlVal");
+  const scoreVal = document.getElementById("scoreVal");
+  const streakBadge = document.getElementById("streakBadge");
+  const patternTag = document.getElementById("patternTag");
+  const mainGrid = document.getElementById("mainGrid");
+  const feedback = document.getElementById("feedback");
+  const optionsWrap = document.getElementById("optionsWrap");
+  const timerWrap = document.getElementById("timerWrap");
+  const timerBar = document.getElementById("timerBar");
+
+  function syncHomeUI() {
+    homeLevel.textContent = state.level;
+    homeBest.textContent = state.best;
+    soundToggle.textContent = `Sound: ${state.sound ? "ON" : "OFF"}`;
+    soundToggle.classList.toggle("on", state.sound);
+    timerToggle.textContent = `Timer: ${state.timerOn ? "ON" : "OFF"}`;
+    timerToggle.classList.toggle("on", state.timerOn);
+  }
+
+  function stopTimer() {
+    if (state.timerId) { clearInterval(state.timerId); state.timerId = null; }
+  }
+
+  function startTimer() {
+    stopTimer();
+    timerWrap.classList.toggle("show", state.timerOn);
+    if (!state.timerOn) return;
+    state.timeLeft = 15;
+    timerBar.style.width = "100%";
+    state.timerId = setInterval(() => {
+      state.timeLeft -= 0.1;
+      const pct = Math.max(0, (state.timeLeft / 15) * 100);
+      timerBar.style.width = pct + "%";
+      if (state.timeLeft <= 0) {
+        stopTimer();
+        handleAnswer(null, null);
+      }
+    }, 100);
+  }
+
+  function renderPuzzle() {
+    state.locked = false;
+    state.puzzle = generatePuzzle(state.level);
+    const { size, name, visibleDots, options } = state.puzzle;
+
+    lvlVal.textContent = state.level;
+    scoreVal.textContent = state.score;
+    patternTag.textContent = name;
+    streakBadge.textContent = state.streak >= 2 ? `🔥 ${state.streak}` : "";
+    feedback.textContent = "Find the missing dot";
+    feedback.className = "feedback";
+
+    // Main grid
+    const cellPx = size === 3 ? 42 : size === 4 ? 34 : 28;
+    mainGrid.style.gridTemplateColumns = `repeat(${size}, ${cellPx}px)`;
+    mainGrid.innerHTML = "";
+    for (let r = 0; r < size; r++) {
+      for (let c = 0; c < size; c++) {
+        const k = key(r, c);
+        const div = document.createElement("div");
+        div.className = "cell" + (visibleDots.has(k) ? " dot" : "");
+        div.style.width = cellPx + "px";
+        div.style.height = cellPx + "px";
+        div.dataset.key = k;
+        mainGrid.appendChild(div);
+      }
+    }
+
+    // 4 Option Cards
+    const labels = ["A", "B", "C", "D"];
+    const miniPx = size === 3 ? 11 : size === 4 ? 9 : 7;
+    optionsWrap.innerHTML = "";
+    options.forEach((optKey, idx) => {
+      const card = document.createElement("button");
+      card.className = "opt-card";
+      card.dataset.key = optKey;
+
+      const mg = document.createElement("div");
+      mg.className = "mini-grid";
+      mg.style.gridTemplateColumns = `repeat(${size}, ${miniPx}px)`;
+      for (let r = 0; r < size; r++) {
+        for (let c = 0; c < size; c++) {
+          const k = key(r, c);
+          const mc = document.createElement("div");
+          mc.className = "mini-cell" + (k === optKey ? " cand" : visibleDots.has(k) ? " dot" : "");
+          mc.style.width = miniPx + "px";
+          mc.style.height = miniPx + "px";
+          mg.appendChild(mc);
+        }
+      }
+
+      const lbl = document.createElement("div");
+      lbl.className = "opt-label";
+      lbl.textContent = labels[idx];
+
+      card.appendChild(mg);
+      card.appendChild(lbl);
+      card.addEventListener("click", () => handleAnswer(optKey, card));
+      optionsWrap.appendChild(card);
+    });
+
+    startTimer();
+  }
+
+  function handleAnswer(selectedKey, cardEl) {
+    if (state.locked) return;
+    state.locked = true;
+    stopTimer();
+
+    const { missingKey } = state.puzzle;
+    const isCorrect = selectedKey === missingKey;
+
+    const targetCell = mainGrid.querySelector(`[data-key="${missingKey}"]`);
+    if (targetCell) targetCell.classList.add("reveal-ok");
+
+    if (isCorrect) {
+      if (cardEl) cardEl.classList.add("correct");
+      state.streak++;
+      let pts = 10;
+      if (state.streak === 3) pts += 5;
+      else if (state.streak >= 5 && state.streak % 5 === 0) pts += 10;
+      if (state.level % 10 === 0) pts += 50;
+
+      state.score += pts;
+      feedback.textContent = `+${pts} Points!`;
+      feedback.className = "feedback ok";
+      beep(660, 0.14);
+      setTimeout(() => beep(880, 0.16), 90);
+    } else {
+      if (cardEl) cardEl.classList.add("wrong");
+      const rightCard = optionsWrap.querySelector(`[data-key="${missingKey}"]`);
+      if (rightCard) rightCard.classList.add("correct");
+      if (selectedKey) {
+        const wrongCell = mainGrid.querySelector(`[data-key="${selectedKey}"]`);
+        if (wrongCell) wrongCell.classList.add("reveal-bad");
+      }
+      state.streak = 0;
+      feedback.textContent = selectedKey ? "Not quite — correct spot shown" : "Time's up!";
+      feedback.className = "feedback bad";
+      beep(220, 0.24, "sawtooth");
+    }
+
+    state.level++;
+    saveState();
+    scoreVal.textContent = state.score;
+
+    setTimeout(() => {
+      if (gameScreen.classList.contains("active")) renderPuzzle();
+    }, isCorrect ? 850 : 1400);
+  }
+
+  // Events
+  document.getElementById("playBtn").addEventListener("click", () => {
+    homeScreen.classList.remove("active");
+    gameScreen.classList.add("active");
+    renderPuzzle();
+  });
+
+  document.getElementById("backBtn").addEventListener("click", () => {
+    stopTimer();
+    gameScreen.classList.remove("active");
+    homeScreen.classList.add("active");
+    syncHomeUI();
+  });
+
+  soundToggle.addEventListener("click", () => {
+    state.sound = !state.sound;
+    saveState(); syncHomeUI();
+  });
+
+  timerToggle.addEventListener("click", () => {
+    state.timerOn = !state.timerOn;
+    saveState(); syncHomeUI();
+  });
+
+  syncHomeUI();
+})();
+</script>
+</body>
+</html>
